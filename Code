@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi FSM Mesin Cuci Otomatis</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2B2475;--indigo:#5B4BDB;--sky:#3CC6E8;--pink:#FF6B8B;--sun:#FFC145;--bg1:#EFE9FF;--bg2:#DDF4FF;--ok:#1E8E5A;--bad:#C23B54}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font-family:"Fredoka",system-ui,sans-serif;background:linear-gradient(160deg,var(--bg1),var(--bg2));background-attachment:fixed}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 40px}
+h1{margin:0;font-size:1.9rem;font-weight:600}
+.sub{margin:4px 0 18px;opacity:.75;max-width:70ch}
+.layout{display:grid;grid-template-columns:360px 1fr;gap:24px;align-items:start}
+.stage{position:sticky;top:12px}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.stage{position:static;max-width:340px;margin:0 auto}}
+svg{width:100%;height:auto;display:block;overflow:visible}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+/* ===== Animasi mesin ===== */
+.water-g{transition:transform 1.6s ease-in-out}
+.wave{animation:wv 1.4s linear infinite}
+@keyframes wv{to{transform:translateX(-40px)}}
+.clothes,.speed{transform-origin:180px 265px}
+.washing .clothes{animation:swing 1.8s ease-in-out infinite}
+.rinsing .clothes{animation:swing 1.2s ease-in-out infinite}
+.spinning .clothes{animation:spin .3s linear infinite}
+@keyframes swing{0%,100%{transform:rotate(-75deg)}50%{transform:rotate(75deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bubbles{opacity:0;transition:opacity .6s}
+.washing .bubbles,.rinsing .bubbles{opacity:1}
+.bubbles circle{animation:rise 2.4s ease-in infinite}
+@keyframes rise{from{transform:translateY(0);opacity:.95}to{transform:translateY(-80px);opacity:0}}
+.drops{opacity:0}.filling .drops{opacity:1}
+.drops circle{animation:drip .8s ease-in infinite}
+@keyframes drip{from{transform:translateY(0);opacity:1}to{transform:translateY(34px);opacity:.2}}
+.swirl{opacity:0;transform-origin:180px 310px;transition:opacity .5s}
+.draining .swirl{opacity:1;animation:spin .9s linear infinite}
+.stream{opacity:0}.draining .stream{opacity:1}
+.stream rect{animation:flow .5s linear infinite}
+@keyframes flow{from{transform:translateY(-10px)}to{transform:translateY(10px)}}
+.speed{opacity:0;transition:opacity .4s}.spinning .speed{opacity:1;animation:spin .45s linear infinite reverse}
+.spinning #mach{animation:shake .09s linear infinite}
+@keyframes shake{0%{transform:translate(-1.5px,0)}50%{transform:translate(1.5px,1px)}100%{transform:translate(-1.5px,0)}}
+.spark{opacity:0;transform-box:fill-box;transform-origin:center}
+.done .spark{opacity:1;animation:pop 1.3s ease-in-out infinite}
+.done .spark:nth-of-type(2){animation-delay:.4s}.done .spark:nth-of-type(3){animation-delay:.8s}
+@keyframes pop{0%,100%{transform:scale(.4);opacity:.2}50%{transform:scale(1.2);opacity:1}}
+.dial{transform-origin:262px 108px;transition:transform .9s cubic-bezier(.3,1.5,.5,1)}
+.led{transition:fill .3s}
+
+/* ===== Panel kanan ===== */
+.card{background:rgba(255,255,255,.88);border:2px solid var(--ink);border-radius:18px;padding:16px;margin-bottom:16px;box-shadow:4px 4px 0 var(--ink)}
+h2{margin:0 0 8px;font-size:1.05rem;font-weight:600}
+.cap{font-size:1.5rem;font-weight:600;min-height:2.2em}
+.cap small{display:block;font-size:.9rem;font-weight:400;opacity:.75}
+.cap.pop{animation:capin .5s cubic-bezier(.3,1.6,.5,1)}
+.cap.err{color:var(--bad)}
+@keyframes capin{from{transform:translateY(10px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.formal{font-size:.78rem;margin:0 0 10px;opacity:.8;overflow-wrap:anywhere}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+@media(max-width:500px){.steps{grid-template-columns:1fr}}
+.steps li{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:12px;opacity:.55;transition:all .4s}
+.steps .dot{width:20px;height:20px;border-radius:50%;border:3px solid var(--ink);background:#fff;flex:none;transition:all .4s}
+.steps li.past{opacity:.9}.steps li.past .dot{background:var(--sky)}
+.steps li.now{opacity:1;background:#FFF1CC;font-weight:600}
+.steps li.now .dot{background:var(--sun);transform:scale(1.25)}
+.steps li.fin .dot{border-radius:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;color:var(--ink)}
+button,select{background:#fff;border:2px solid var(--ink);border-radius:999px;padding:6px 16px;cursor:pointer}
+button:hover{background:var(--bg1)}
+button.go{background:var(--sun);font-weight:600}
+button.sm{padding:3px 12px;font-size:.85rem}
+input[type=text]{width:100%;font-family:"IBM Plex Mono",monospace;font-size:.85rem;padding:8px 10px;border:2px solid var(--ink);border-radius:12px;background:#fff;margin-bottom:8px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--indigo);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:.78rem}
+th,td{border:1.5px solid #B9B2E8;padding:5px 7px;text-align:left}
+th{background:#EDE9FF}
+td.na{color:#9A95C6}
+tr.on td,tr.on th{background:#FFF1CC}
+td.hit{background:var(--sun)!important;font-weight:600}
+.res{margin-top:8px;font-weight:600;font-size:.95rem}
+.log{list-style:none;margin:0;padding:0;max-height:170px;overflow:auto;font-family:"IBM Plex Mono",monospace;font-size:.78rem}
+.log li{padding:4px 0;border-bottom:1px dashed #B9B2E8}
+.log .good{color:var(--ok)}.log .bad{color:var(--bad)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Simulasi FSM Mesin Cuci Otomatis</h1>
+  <p class="sub">Mesin bergerak sesuai state FSM. Kirim input, jalankan siklus otomatis, atau uji string input dan lihat langsung di mesin.</p>
+
+  <div class="layout">
+    <div class="stage">
+      <svg id="svg" viewBox="0 0 360 475" class="" role="img" aria-label="Animasi mesin cuci">
+        <defs><clipPath id="clip"><circle cx="180" cy="265" r="80"/></clipPath></defs>
+        <rect x="150" y="2" width="60" height="14" rx="6" fill="#8D86C9" stroke="#2B2475" stroke-width="3"/>
+        <rect x="172" y="14" width="16" height="10" fill="#8D86C9" stroke="#2B2475" stroke-width="3"/>
+        <g class="drops" fill="#3CC6E8"><circle cx="180" cy="26" r="4"/><circle cx="180" cy="26" r="4" style="animation-delay:.27s"/><circle cx="180" cy="26" r="4" style="animation-delay:.54s"/></g>
+        <g id="mach">
+          <rect x="20" y="60" width="320" height="372" rx="28" fill="#fff" stroke="#2B2475" stroke-width="5"/>
+          <rect x="36" y="76" width="288" height="64" rx="14" fill="#EDE9FF"/>
+          <rect x="48" y="88" width="150" height="40" rx="8" fill="#2B2475"/>
+          <text id="dName" x="58" y="106" fill="#8DF5C8" font-family="ui-monospace,monospace" font-size="14" font-weight="700">q0 Idle</text>
+          <text id="dDesc" x="58" y="121" fill="#8DF5C8" font-family="ui-monospace,monospace" font-size="9" opacity=".8">Menunggu</text>
+          <circle cx="262" cy="108" r="22" fill="#fff" stroke="#2B2475" stroke-width="3"/>
+          <g class="dial" id="dial"><line x1="262" y1="108" x2="262" y2="91" stroke="#FF6B8B" stroke-width="4" stroke-linecap="round"/></g>
+          <circle id="led" class="led" cx="302" cy="92" r="6" fill="#C9C3F0" stroke="#2B2475" stroke-width="2"/>
+          <circle cx="180" cy="265" r="98" fill="#CFC8FF" stroke="#2B2475" stroke-width="5"/>
+          <circle cx="180" cy="265" r="84" fill="#F3FBFF" stroke="#2B2475" stroke-width="4"/>
+          <g clip-path="url(#clip)">
+            <g class="water-g" id="waterG" style="transform:translateY(170px)"><g class="wave"><path id="wavePath" fill="#3CC6E8" fill-opacity=".75"/></g></g>
+            <g class="clothes">
+              <ellipse cx="148" cy="248" rx="22" ry="14" fill="#FF6B8B" transform="rotate(-20 148 248)"/>
+              <ellipse cx="212" cy="282" rx="20" ry="13" fill="#FFC145" transform="rotate(25 212 282)"/>
+              <ellipse cx="176" cy="305" rx="24" ry="12" fill="#7B6CF6"/>
+              <ellipse cx="205" cy="238" rx="15" ry="11" fill="#FFFFFF" stroke="#2B2475" stroke-width="3"/>
+            </g>
+            <g class="bubbles" fill="#fff" stroke="#2B2475" stroke-width="2">
+              <circle cx="140" cy="330" r="6" style="animation-delay:0s"/><circle cx="165" cy="335" r="4" style="animation-delay:.5s"/>
+              <circle cx="190" cy="332" r="7" style="animation-delay:1s"/><circle cx="215" cy="336" r="4" style="animation-delay:1.5s"/>
+              <circle cx="235" cy="330" r="5" style="animation-delay:.8s"/><circle cx="120" cy="326" r="4" style="animation-delay:1.9s"/>
+            </g>
+            <g class="swirl" fill="none" stroke="#2B2475" stroke-width="3" stroke-linecap="round"><path d="M180 310 q18 0 18 -14 q0 -16 -22 -16 q-26 0 -26 24 q0 26 30 26"/></g>
+            <g class="speed" fill="none" stroke="#5B4BDB" stroke-width="4" stroke-linecap="round" opacity=".7">
+              <path d="M180 200 a65 65 0 0 1 55 30"/><path d="M180 330 a65 65 0 0 1 -55 -30"/><path d="M115 265 a65 65 0 0 1 30 -55"/>
+            </g>
+          </g>
+          <path d="M120 215 a70 70 0 0 1 40 -22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/>
+          <text class="spark" x="62" y="230" font-size="26" fill="#FFC145" stroke="#2B2475" stroke-width="1">&#10022;</text>
+          <text class="spark" x="270" y="215" font-size="22" fill="#FF6B8B" stroke="#2B2475" stroke-width="1">&#10022;</text>
+          <text class="spark" x="275" y="345" font-size="28" fill="#3CC6E8" stroke="#2B2475" stroke-width="1">&#10022;</text>
+          <rect x="52" y="430" width="50" height="14" rx="5" fill="#2B2475"/><rect x="258" y="430" width="50" height="14" rx="5" fill="#2B2475"/>
+        </g>
+        <rect x="165" y="432" width="30" height="12" fill="#8D86C9" stroke="#2B2475" stroke-width="3"/>
+        <g class="stream"><clipPath id="clipS"><rect x="170" y="444" width="20" height="30"/></clipPath>
+          <g clip-path="url(#clipS)"><rect x="174" y="444" width="5" height="12" rx="2" fill="#3CC6E8"/><rect x="182" y="452" width="5" height="12" rx="2" fill="#3CC6E8"/><rect x="176" y="462" width="5" height="12" rx="2" fill="#3CC6E8"/></g></g>
+      </svg>
+    </div>
+
+    <div>
+      <section class="card"><div class="cap" id="cap" aria-live="polite"></div></section>
+
+      <section class="card">
+        <div class="row" style="margin-bottom:10px">
+          <button class="go" id="play">Putar</button>
+          <button id="next">Langkah berikutnya</button>
+          <button id="reset">Reset</button>
+          <label>Kecepatan
+            <select id="speed"><option value="0.5">0,5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
+          </label>
+        </div>
+        <h2>Kirim input manual</h2>
+        <div class="row" id="inputs"></div>
+      </section>
+
+      <section class="card">
+        <h2>Tahapan siklus</h2>
+        <ol class="steps" id="steps"></ol>
+      </section>
+
+      <section class="card">
+        <h2>Tabel transisi &delta;</h2>
+        <p class="formal" id="formal"></p>
+        <div style="overflow-x:auto"><table id="table"></table></div>
+      </section>
+
+      <section class="card">
+        <h2>Uji string input</h2>
+        <input type="text" id="str" value="start full timeout empty timeout empty timeout" aria-label="String input dipisah spasi">
+        <div class="row">
+          <button id="test">Uji string</button>
+          <button class="go" id="runstr">Jalankan di mesin</button>
+        </div>
+        <div class="res" id="res" aria-live="polite"></div>
+      </section>
+
+      <section class="card">
+        <h2>Riwayat transisi</h2>
+        <ul class="log" id="log" aria-live="polite"></ul>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== FSM: M = (Q, Σ, δ, q0, F) =====
+const STATES={
+  q0:{n:"Idle",d:"Menunggu",c:"",lv:170},
+  q1:{n:"Isi air",d:"Keran terbuka",c:"filling",lv:37},
+  q2:{n:"Cuci",d:"Drum bolak-balik",c:"washing",lv:37},
+  q3:{n:"Buang 1",d:"Pompa kuras aktif",c:"draining",lv:170},
+  q4:{n:"Bilas",d:"Air bersih",c:"rinsing",lv:70},
+  q5:{n:"Buang 2",d:"Pompa kuras aktif",c:"draining",lv:170},
+  q6:{n:"Peras",d:"Putar cepat",c:"spinning",lv:170},
+  q7:{n:"Selesai",d:"Siap diambil",c:"done",lv:170}
+};
+const SIGMA=["start","full","timeout","empty","cancel","reset"];
+const DELTA={q0:{start:"q1"},q1:{full:"q2",cancel:"q0"},q2:{timeout:"q3",cancel:"q0"},q3:{empty:"q4",cancel:"q0"},
+q4:{timeout:"q5",cancel:"q0"},q5:{empty:"q6",cancel:"q0"},q6:{timeout:"q7",cancel:"q0"},q7:{reset:"q0"}};
+const START="q0",FINAL=["q7"],ORDER=Object.keys(STATES);
+const AUTO={q0:"start",q1:"full",q2:"timeout",q3:"empty",q4:"timeout",q5:"empty",q6:"timeout",q7:"reset"};
+const HINT={start:"tombol Start ditekan",full:"sensor level air penuh",timeout:"timer habis",empty:"sensor air kosong",reset:"pintu dibuka / reset",cancel:"tombol Batal"};
+
+let cur=START,timer=null,strTimer=null;
+const $=id=>document.getElementById(id);
+const step=(q,i)=>(DELTA[q]||{})[i]||null;
+
+(function(){let p="M-20 185 q10 -8 20 0";for(let i=0;i<17;i++)p+=" t20 0";p+=" V420 H-20 Z";$("wavePath").setAttribute("d",p)})();
+
+function setCap(html,err){
+  const c=$("cap");c.className="cap"+(err?" err":"");c.innerHTML=html;
+  void c.offsetWidth;c.classList.add("pop");
+}
+function log(m,t){const li=document.createElement("li");if(t)li.className=t;li.textContent=m;$("log").prepend(li)}
+
+function render(prev,inp){
+  const s=STATES[cur],idx=ORDER.indexOf(cur);
+  $("svg").setAttribute("class",s.c);
+  $("waterG").style.transform=`translateY(${s.lv}px)`;
+  $("dName").textContent=`${cur} ${s.n}`;
+  $("dDesc").textContent=s.d;
+  $("dial").style.transform=`rotate(${idx*45}deg)`;
+  $("led").setAttribute("fill",cur===START?"#C9C3F0":(cur==="q7"?"#4BD18B":"#FFC145"));
+  document.querySelectorAll("#steps li").forEach((li,k)=>{li.classList.toggle("now",k===idx);li.classList.toggle("past",k<idx)});
+  document.querySelectorAll("#table tr[data-q]").forEach(r=>r.classList.toggle("on",r.dataset.q===cur));
+  document.querySelectorAll("#table td.hit").forEach(t=>t.classList.remove("hit"));
+  if(prev){const c=document.querySelector(`#table td[data-q="${prev}"][data-i="${inp}"]`);if(c)c.classList.add("hit")}
+}
+
+function fire(i){
+  const n=step(cur,i);
+  if(!n){
+    setCap(`δ(${cur}, ${i}) tidak terdefinisi<small>Input ditolak, mesin tetap di ${cur}.</small>`,true);
+    log(`δ(${cur}, ${i}) tidak terdefinisi: input ditolak`,"bad");return false;
+  }
+  const p=cur;cur=n;render(p,i);
+  const nx=cur==="q7"?"selesai (state final)":`${AUTO[cur]} (${HINT[AUTO[cur]]})`;
+  setCap(`δ(${p}, ${i}) = ${cur}<small>${STATES[p].n} menjadi ${STATES[cur].n}. Menunggu: ${nx}</small>`);
+  log(`δ(${p}, ${i}) = ${cur}  [${STATES[p].n} → ${STATES[cur].n}]`,"good");
+  return true;
+}
+
+function stopAll(){
+  if(timer){clearInterval(timer);timer=null;$("play").textContent="Putar"}
+  if(strTimer){clearInterval(strTimer);strTimer=null}
+}
+function tick(){
+  if(cur==="q7"){stopAll();return}
+  fire(AUTO[cur]);
+  if(cur==="q7"){stopAll();log("Siklus selesai","good")}
+}
+function startAuto(){
+  stopAll();
+  if(cur==="q7")fire("reset");
+  $("play").textContent="Jeda";
+  timer=setInterval(tick,3400/parseFloat($("speed").value));
+  setTimeout(()=>{if(timer)tick()},300);
+}
+
+function parseStr(){return $("str").value.trim().split(/\s+/).filter(Boolean)}
+function testString(){
+  const seq=parseStr();let q=START;const path=[q];
+  for(const x of seq){
+    const n=step(q,x);
+    if(!n){$("res").style.color="var(--bad)";$("res").textContent=`DITOLAK: δ(${q}, ${x}) tidak terdefinisi. Jalur: ${path.join(" → ")}`;return false}
+    q=n;path.push(q);
+  }
+  const ok=FINAL.includes(q);
+  $("res").style.color=ok?"var(--ok)":"var(--bad)";
+  $("res").textContent=`${ok?"DITERIMA":"DITOLAK (berhenti di state non-final)"}: ${path.join(" → ")}`;
+  return true;
+}
+function runString(){
+  stopAll();testString();
+  cur=START;render();log("Menjalankan string di mesin dari q0");
+  const seq=parseStr();let k=0;
+  strTimer=setInterval(()=>{
+    if(k>=seq.length){stopAll();return}
+    if(!fire(seq[k++])){stopAll()}
+  },2600/parseFloat($("speed").value));
+}
+
+// bangun UI
+$("formal").textContent=`Q={${ORDER.join(", ")}}  Σ={${SIGMA.join(", ")}}  q0=${START}  F={${FINAL.join(", ")}}`;
+$("steps").innerHTML=ORDER.map(q=>`<li class="${FINAL.includes(q)?"fin":""}"><span class="dot"></span>${q}: ${STATES[q].n}</li>`).join("");
+$("inputs").innerHTML=SIGMA.map(i=>`<button class="sm" data-i="${i}">${i}</button>`).join("");
+let t=`<tr><th>δ</th>${SIGMA.map(i=>`<th>${i}</th>`).join("")}</tr>`;
+for(const q of ORDER)t+=`<tr data-q="${q}"><th>${q===START?"→":""}${FINAL.includes(q)?"*":""}${q}</th>${SIGMA.map(i=>{const n=step(q,i);return `<td data-q="${q}" data-i="${i}"${n?"":' class="na"'}>${n||"–"}</td>`}).join("")}</tr>`;
+$("table").innerHTML=t;
+
+$("inputs").onclick=e=>{const b=e.target.closest("button");if(b){stopAll();fire(b.dataset.i)}};
+$("play").onclick=()=>timer?stopAll():startAuto();
+$("next").onclick=()=>{stopAll();fire(AUTO[cur])};
+$("reset").onclick=()=>{stopAll();cur=START;render();log("Reset ke q0");setCap("Siap di q0<small>Tekan Putar atau kirim input start.</small>")};
+$("speed").onchange=()=>{if(timer)startAuto()};
+$("test").onclick=testString;
+$("runstr").onclick=runString;
+
+render();
+setCap("Siap di q0<small>Tekan Putar atau kirim input start.</small>");
+log("Mesin siap di state q0");
+</script>
+</body>
+</html>
